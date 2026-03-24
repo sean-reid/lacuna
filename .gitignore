@@ -1,0 +1,20 @@
+.env
+node_modules/
+dist/
+
+# LaTeX intermediate files
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fdb_latexmk
+*.fls
+
+# Excluded docs
+RULES.md
+link
+
+# OS files
+.DS_Store
+Thumbs.db

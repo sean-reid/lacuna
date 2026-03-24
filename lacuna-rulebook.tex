@@ -1,0 +1,1133 @@
+% ============================================================
+%  LACUNA — Official Rulebook
+%  A two-player game of planar construction and enclosure
+% ============================================================
+\documentclass[11pt, openany]{book}
+
+% ---- Page layout ----
+\usepackage[margin=1in, headheight=14pt]{geometry}
+
+% ---- Fonts & typography ----
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+
+% ---- Math ----
+\usepackage{amsmath, amssymb}
+
+% ---- Graphics & color ----
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{calc, backgrounds, decorations.markings, arrows.meta}
+\usepackage{subcaption}
+
+% ---- Tables ----
+\usepackage{booktabs}
+\usepackage{array}
+
+% ---- Lists ----
+\usepackage{enumitem}
+\setlist{nosep, leftmargin=1.5em}
+
+% ---- Tip boxes ----
+\usepackage[most]{tcolorbox}
+\newtcolorbox{tipbox}{%
+  blanker, left=12pt, top=4pt, bottom=4pt,
+  borderline west={2.5pt}{0pt}{black!25},
+  before upper={\textbf{Tip}\enspace},
+  before skip=10pt, after skip=10pt,
+}
+\newtcolorbox{notebox}{%
+  blanker, left=12pt, top=4pt, bottom=4pt,
+  borderline west={2.5pt}{0pt}{black!50},
+  before upper={\textbf{Note}\enspace},
+  before skip=10pt, after skip=10pt,
+}
+
+% ---- Headers ----
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[LE,RO]{\thepage}
+\fancyhead[RE]{\scshape\leftmark}
+\fancyhead[LO]{\scshape\rightmark}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ---- Chapter style ----
+\usepackage{titlesec}
+\titleformat{\chapter}[display]
+  {\normalfont\huge\bfseries}{\chaptertitlename\ \thechapter}{18pt}{\Huge}
+\titlespacing*{\chapter}{0pt}{30pt}{20pt}
+
+% ---- Hyperlinks ----
+\usepackage[colorlinks=true, linkcolor=black!60, urlcolor=black!60]{hyperref}
+
+% ============================================================
+%  GAME COLORS (minimalist: black + warm accent)
+% ============================================================
+\definecolor{pblack}{RGB}{20,20,20}        % Player "Black"
+\definecolor{pwhite}{RGB}{170,55,50}       % Player "White" (dark red)
+\definecolor{sealfill}{RGB}{230,230,238}   % Sealed lacuna fill
+\definecolor{boardgray}{RGB}{60,60,60}     % Outer circle
+
+% ============================================================
+%  TIKZ STYLES
+% ============================================================
+\tikzset{
+  % Board
+  outer circle/.style={draw=boardgray, line width=1.2pt},
+  % Anchors
+  anchor pt/.style={circle, fill=black, inner sep=0pt, minimum size=5pt},
+  anchor label/.style={font=\small\sffamily\bfseries, text=black!70},
+  % Nodes (created during play)
+  game node/.style={circle, fill=white, draw=black, line width=0.9pt,
+                    inner sep=0pt, minimum size=5.5pt},
+  node label/.style={font=\footnotesize\sffamily, text=black!80},
+  % Strands
+  bstrand/.style={line width=1.6pt, pblack, line cap=round},
+  wstrand/.style={line width=1.6pt, pwhite, line cap=round},
+  % Sealed fill
+  sealed/.style={fill=sealfill, draw=none},
+  % Socket annotations
+  sock/.style={font=\tiny\sffamily, text=black!50},
+}
+
+% ---- Reusable board-drawing command ----
+%  \drawboard  — draws the outer circle and 12 anchors with labels.
+%  Anchors are named A1..A12, placed clockwise starting at top.
+\newcommand{\drawboard}{%
+  \draw[outer circle] (0,0) circle (3cm);
+  \foreach \i in {1,...,12} {%
+    \pgfmathsetmacro{\ang}{90 - (\i-1)*30}
+    \node[anchor pt] (A\i) at (\ang:3) {};
+    \node[anchor label] at (\ang:3.5) {\i};
+  }%
+}
+
+% ---- Shorthand for anchor coordinates ----
+%  \apos{i} expands to the angle for anchor i
+\newcommand{\apos}[1]{\pgfmathparse{90-(#1-1)*30}\pgfmathresult}
+
+% ============================================================
+\begin{document}
+
+% ============================================================
+%  TITLE PAGE
+% ============================================================
+\begin{titlepage}
+\centering
+\vspace*{2.5cm}
+{\fontsize{48}{52}\selectfont\bfseries LACUNA\par}
+\vspace{0.6cm}
+{\Large\itshape A Game of Planar Construction and Enclosure\par}
+\vspace{2.5cm}
+\begin{tikzpicture}[scale=0.72]
+  \drawboard
+  % Decorative strands — an evocative mid-game state
+  \coordinate (dn1) at (0.15, 0.1);
+  \coordinate (dn2) at (1.6, 0.9);
+  \coordinate (dn3) at (-1.4, 0.6);
+  % Black strands
+  \draw[bstrand] (dn1) to[out=92, in=-88] (A1);
+  \draw[bstrand] (dn1) to[out=-88, in=92] (A7);
+  \draw[bstrand] (dn3) to[out=170, in=5] (A10);
+  \draw[bstrand] (dn3) to[out=108, in=-70] (A12);
+  \draw[bstrand] (dn3) to[out=-15, in=170] (dn1);
+  % White strands
+  \draw[wstrand] (dn2) to[out=40, in=-120] (A3);
+  \draw[wstrand] (dn2) to[out=-10, in=175] (A4);
+  \draw[wstrand] (dn2) to[out=150, in=-30] (A1);
+  % Nodes
+  \node[game node] at (dn1) {};
+  \node[game node] at (dn2) {};
+  \node[game node] at (dn3) {};
+\end{tikzpicture}
+\vspace{2.5cm}
+
+{\large Official Rulebook\par}
+\vspace{0.8cm}
+{\normalsize Two Players \quad$\bullet$\quad 30--60 Minutes\par}
+\vfill
+\end{titlepage}
+
+% ============================================================
+%  TABLE OF CONTENTS
+% ============================================================
+\tableofcontents
+\thispagestyle{empty}
+\clearpage
+
+% ============================================================
+%  CHAPTER 1: WELCOME TO LACUNA
+% ============================================================
+\chapter{Welcome to Lacuna}
+
+\textit{Lacuna} is a two-player strategy game played inside a circle.
+Players take turns drawing colored lines---called \textbf{strands}---to
+divide the shared space into smaller and smaller regions.  Your goal is to
+create enclosed areas called \textbf{Lacunae}: sealed pockets whose
+entire border is your color.
+
+The bigger the border of a Lacuna you seal, the more points it earns you.
+The player with the higher score at the end of the game wins.
+
+No dice, no hidden information (beyond the tension bag)---just a circle,
+some tokens, and the choices you make.
+
+% ============================================================
+%  CHAPTER 2: EQUIPMENT \& SETUP
+% ============================================================
+\chapter{Equipment \& Setup}
+
+\section{What You Need}
+
+\begin{itemize}
+  \item A playing surface on which you can draw (paper, whiteboard, or
+        a digital canvas).
+  \item Two distinct drawing colors---traditionally
+        \textbf{\textcolor{pblack}{Black}} and
+        \textbf{\textcolor{pwhite}{Red}}
+        (the rules call them ``Black'' and ``White'').
+  \item A \textbf{tension bag} containing 27 tokens:
+        9 marked ``1'', 9 marked ``2'', and 9 marked ``3''.
+  \item A way to track \textbf{free sockets} at each point on the board
+        (pencil notes, small chips, or a score sheet).
+\end{itemize}
+
+\section{Setting Up the Board}
+
+\begin{enumerate}
+  \item Draw a large circle---the \textbf{outer circle}.
+  \item Mark \textbf{12 anchors} as evenly-spaced dots on the
+        circumference, like the hours on a clock face.
+  \item Each anchor begins with \textbf{2 free sockets}
+        (Section~\ref{sec:sockets} explains sockets).
+  \item Place all 27 tension tokens in the bag.
+  \item Randomly choose who goes first and assign colors.
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.85]
+  \drawboard
+  % Show socket counts
+  \foreach \i in {1,...,12} {%
+    \pgfmathsetmacro{\ang}{90 - (\i-1)*30}
+    \node[sock] at (\ang:2.45) {(2)};
+  }
+\end{tikzpicture}
+\caption{The starting board.  Twelve anchors sit on the outer circle,
+each with 2 free sockets (shown in parentheses).  The entire interior
+is one large, open region.}
+\label{fig:setup}
+\end{figure}
+
+
+% ============================================================
+%  CHAPTER 3: CORE CONCEPTS
+% ============================================================
+\chapter{Core Concepts}
+
+\section{Vertices}
+
+Every marked point on the board is a \textbf{vertex}.  There are two
+kinds:
+
+\begin{itemize}
+  \item \textbf{Anchors} --- the 12 fixed points placed during setup.
+  \item \textbf{Nodes} --- new points created by players during the game.
+\end{itemize}
+
+Vertices are neutral: they have no color and belong to neither player.
+
+\section{Sockets}\label{sec:sockets}
+
+A \textbf{socket} is a connection slot at a vertex.  Each time a strand
+is attached to a vertex, one socket is used up.
+
+\begin{itemize}
+  \item A \textbf{free socket} is one that has not yet been used.
+  \item A vertex with zero free sockets is still part of the board, but
+        you cannot attach new strands to it.
+\end{itemize}
+
+Each anchor starts with 2 free sockets.  When a new node is created with
+$k$ strands, that node receives $k - 1$ free sockets (see
+Section~\ref{sec:socketupdate}).
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.42\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.85]
+  % Zoomed view — anchor with 2 sockets
+  \draw[outer circle] (0,0) circle (2.2cm);
+  \node[anchor pt, minimum size=7pt] (V) at (90:2.2) {};
+  \node[anchor label, font=\normalsize\sffamily\bfseries] at (90:2.75) {1};
+  % Socket indicators
+  \draw[black!40, thick] (V) ++(-0.22,0.15) -- ++(0,0.35);
+  \draw[black!40, thick] (V) ++(0.22,0.15) -- ++(0,0.35);
+  \node[font=\footnotesize, text=black!50] at (0, 1.0) {2 free sockets};
+\end{tikzpicture}
+\caption{Anchor~1 before any strands.}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.42\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.85]
+  \draw[outer circle] (0,0) circle (2.2cm);
+  \node[anchor pt, minimum size=7pt] (V) at (90:2.2) {};
+  \node[anchor label, font=\normalsize\sffamily\bfseries] at (90:2.75) {1};
+  % One strand attached
+  \coordinate (N) at (-0.3, 0.2);
+  \draw[bstrand] (N) to[out=80, in=-110] (V);
+  \node[game node, minimum size=6pt] at (N) {};
+  % Socket indicators — one used
+  \draw[black!15, thick] (V) ++(-0.22,0.15) -- ++(0,0.35);
+  \draw[black!40, thick] (V) ++(0.22,0.15) -- ++(0,0.35);
+  \node[font=\footnotesize, text=black!50] at (0.2, 0.9) {1 free socket};
+\end{tikzpicture}
+\caption{After one strand connects, one socket is consumed.}
+\end{subfigure}
+\caption{Sockets track how many more strands can attach to a vertex.}
+\label{fig:sockets}
+\end{figure}
+
+
+\section{Strands}
+
+A \textbf{strand} is a curve drawn between two vertices.  Every strand
+permanently takes the color of the player who drew it.  Strands are
+purely topological separators---they have no thickness.
+
+\begin{notebox}
+Think of strands as walls that divide space.  Where walls meet, they form
+corners (at vertices).
+\end{notebox}
+
+\section{Regions and the Playable Area}\label{sec:regions}
+
+The \textbf{playable area} is everything inside the outer circle
+\emph{except} existing strands and sealed Lacunae.
+
+A \textbf{region} is a connected piece of the playable area.  At the
+start of the game there is exactly one region---the whole interior of the
+circle.  Every time strands divide a region, new regions appear.
+
+A region is \textbf{live} if it has not been sealed.
+
+\section{Interior Regions}\label{sec:interior}
+
+A region is an \textbf{interior region} if its boundary is made
+\emph{entirely} of strands and vertices---no arc of the outer circle
+touches it.
+
+A region whose boundary includes any stretch of the outer circle (even a
+tiny arc) is \emph{not} interior.
+
+\begin{tipbox}
+An anchor sits \emph{on} the outer circle, but it is a single point, not
+an arc.  So a region that touches anchors but no arcs can still be
+interior.
+\end{tipbox}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.44\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.62]
+  \drawboard
+  % Two strands from center creating a wedge with arc
+  \coordinate (N) at (0, 0);
+  \draw[bstrand] (N) to[out=60, in=-100] (A2);
+  \draw[bstrand] (N) to[out=30, in=-170] (A3);
+  \node[game node] at (N) {};
+  % Highlight the wedge region
+  \node[font=\footnotesize, text=black!60] at (52:1.7) {not interior};
+  \draw[-{Stealth}, thin, black!40] (52:1.25) -- (52:2.0);
+  \node[font=\tiny, text=black!45] at (45:2.55) {\itshape arc};
+\end{tikzpicture}
+\caption{This wedge-shaped region touches the outer circle arc between
+anchors 2 and 3.  It is \emph{not} an interior region.}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.44\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.62]
+  \drawboard
+  % Triangle formed by three strands, all black
+  \coordinate (N1) at (-0.8, 0.3);
+  \coordinate (N2) at (0.8, 0.3);
+  % Fill the triangle (straight edges, behind strands)
+  \begin{scope}[on background layer]
+    \fill[sealed] (N1.center) -- (A1.center) -- (N2.center) -- cycle;
+  \end{scope}
+  % Strands forming a triangle with A1
+  \draw[bstrand] (N1) to[out=78, in=-115] (A1);
+  \draw[bstrand] (N2) to[out=102, in=-65] (A1);
+  \draw[bstrand] (N1) to[out=-5, in=185] (N2);
+  \node[game node] at (N1) {};
+  \node[game node] at (N2) {};
+  \node[font=\footnotesize, text=black!70] at (0, 1.2) {interior};
+\end{tikzpicture}
+\caption{This triangular region is bounded only by strands and vertices
+(anchor~1 is a point, not an arc).  It \emph{is} interior.}
+\end{subfigure}
+\caption{Interior vs.\ non-interior regions.}
+\label{fig:regions}
+\end{figure}
+
+
+\section{Boundaries and Boundary Length}\label{sec:boundary}
+
+The \textbf{boundary} of a region is the set of strands, vertices, and
+outer-circle arcs that enclose it.
+
+The \textbf{boundary length} of a region is the number of strand
+segments on its boundary.  Each strand that appears on the boundary
+counts~1.  If a strand borders the \emph{same} region on both sides (a
+peninsular strand), it counts~2.  Outer-circle arcs do not count.
+
+
+% ============================================================
+%  CHAPTER 4: PLAYING YOUR TURN
+% ============================================================
+\chapter{Playing Your Turn}
+
+\section{Turn Overview}
+
+Players alternate turns.  On your turn you will:
+
+\begin{enumerate}
+  \item \textbf{Draw tension} --- pull two tokens from the bag.
+  \item \textbf{Choose your tension} --- keep one token as your tension
+        value~$t$; return the other to the bag.
+  \item \textbf{Choose~$k$} --- pick how many strands to draw
+        ($1 \le k \le t$).
+  \item \textbf{Place a node and draw~$k$ strands} --- your creative move.
+  \item \textbf{Resolve sealing} --- check if any Lacunae have formed.
+\end{enumerate}
+
+\section{Drawing Tension}
+
+Draw two tokens from the tension bag and reveal them.  Each token shows
+a number: 1, 2, or~3.
+
+Choose one token as your \textbf{tension value}~$t$ and place it in the
+discard pile.  Return the unchosen token to the bag.
+
+\begin{tipbox}
+Higher tension gives you more options---you can draw up to $t$~strands.
+But sometimes a single well-placed strand is more powerful than several.
+\end{tipbox}
+
+\section{Choosing $k$ and Making Your Move}\label{sec:move}
+
+Pick an integer $k$ with $1 \le k \le t$.  Then:
+
+\begin{enumerate}
+  \item Choose a single \textbf{live region} on the board.
+  \item Place one new \textbf{node} anywhere inside that region.
+        The node must not sit on any strand, vertex, boundary, or sealed
+        Lacuna.
+  \item Draw exactly $k$ strands from the new node to $k$
+        \textbf{distinct boundary vertices} of the chosen region, subject
+        to these rules:
+  \begin{itemize}
+    \item Each target vertex must have at least one free socket.
+    \item Every strand lies entirely inside the region.
+    \item Strands do not cross or touch existing strands (except at
+          endpoints).
+    \item Strands do not cross or touch other vertices (except at
+          endpoints).
+    \item New strands do not cross each other (they share only the new
+          node).
+  \end{itemize}
+\end{enumerate}
+
+\begin{notebox}
+If the chosen region does not have $k$ distinct boundary vertices with
+free sockets, $k$ is automatically reduced to the number of available
+target vertices.  You must always draw at least one strand ($k \ge 1$).
+This can happen late in the game when sockets become scarce.
+\end{notebox}
+
+\begin{figure}[htbp]
+\centering
+% ---- k = 1 ----
+\begin{subfigure}[b]{0.30\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.5]
+  \drawboard
+  \coordinate (N1) at (0.3, 0.5);
+  \draw[bstrand] (N1) to[out=85, in=-85] (A1);
+  \node[game node] at (N1) {};
+  \node[node label] at (-0.4, 0.2) {\textsf{N\textsubscript{1}}};
+\end{tikzpicture}
+\caption{$k=1$: one strand.  The region is \emph{not} divided---the
+strand acts like a peninsula.}
+\label{fig:k1}
+\end{subfigure}
+\hfill
+% ---- k = 2 ----
+\begin{subfigure}[b]{0.30\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.5]
+  \drawboard
+  \coordinate (N1) at (0.1, 0.1);
+  \draw[bstrand] (N1) to[out=93, in=-87] (A1);
+  \draw[bstrand] (N1) to[out=-87, in=93] (A7);
+  \node[game node] at (N1) {};
+  \node[node label] at (0.7, 0.1) {\textsf{N\textsubscript{1}}};
+\end{tikzpicture}
+\caption{$k=2$: two strands.  The region splits into two halves.}
+\label{fig:k2}
+\end{subfigure}
+\hfill
+% ---- k = 3 ----
+\begin{subfigure}[b]{0.30\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.5]
+  \drawboard
+  \coordinate (N1) at (0, -0.15);
+  \draw[bstrand] (N1) to[out=92, in=-86] (A1);
+  \draw[bstrand] (N1) to[out=-32, in=155] (A5);
+  \draw[bstrand] (N1) to[out=-148, in=25] (A9);
+  \node[game node] at (N1) {};
+  \node[node label] at (0.6, 0.15) {\textsf{N\textsubscript{1}}};
+\end{tikzpicture}
+\caption{$k=3$: three strands.  The region splits into three wedges.}
+\label{fig:k3}
+\end{subfigure}
+\caption{The effect of different $k$ values.  With $k=1$ the region
+stays intact; with $k \ge 2$ it is subdivided.}
+\label{fig:kvalues}
+\end{figure}
+
+
+\section{Socket Updates}\label{sec:socketupdate}
+
+After placing your strands:
+
+\begin{itemize}
+  \item Each boundary vertex you connected to \textbf{loses one} free
+        socket.
+  \item The new node receives exactly $k - 1$ free sockets.
+\end{itemize}
+
+\begin{notebox}
+Every move reduces the total number of free sockets on the board by
+exactly~1.  This guarantees the game is finite.
+\end{notebox}
+
+
+% ============================================================
+%  CHAPTER 5: LACUNAE
+% ============================================================
+\chapter{Lacunae}\label{ch:lacunae}
+
+\section{What Makes a Lacuna}
+
+After every move, check all regions on the board.  A region becomes a
+\textbf{Lacuna of color~C} if \emph{both} of the following are true:
+
+\begin{enumerate}
+  \item It is an \textbf{interior region} (no outer-circle arc on its
+        boundary; see Section~\ref{sec:interior}).
+  \item Every strand on its boundary is color~C---a
+        \textbf{monochrome boundary}.
+\end{enumerate}
+
+All qualifying regions seal \emph{simultaneously}.
+
+\section{After Sealing}
+
+Once a region is sealed as a Lacuna:
+
+\begin{itemize}
+  \item It is permanently removed from the playable area.
+  \item No node may be placed inside it.
+  \item No strand may pass through it.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+% ---- IS a lacuna ----
+\begin{subfigure}[b]{0.30\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.52]
+  \drawboard
+  \coordinate (N1) at (-0.2, -0.2);
+  \coordinate (N2) at (1.5, 0.8);
+  % Fill first (straight edges)
+  \begin{scope}[on background layer]
+    \fill[sealed] (N1.center) -- (A2.center) -- (N2.center) -- cycle;
+  \end{scope}
+  % Context strand (not part of the lacuna)
+  \draw[bstrand] (N1) to[out=-22, in=158] (A5);
+  % Triangle strands
+  \draw[bstrand] (N1) to[out=62, in=-118] (A2);
+  \draw[bstrand] (N2) to[out=92, in=-88] (A2);
+  \draw[bstrand] (N1) to[out=28, in=-152] (N2);
+  \node[game node] at (N1) {};
+  \node[game node] at (N2) {};
+  \node[font=\scriptsize\sffamily, text=black!60] at (0.7,1.2) {BL=3};
+\end{tikzpicture}
+\caption{A \textcolor{pblack}{Black} Lacuna.  All three boundary strands
+are Black; no outer-circle arc.  Boundary length~=~3.}
+\end{subfigure}
+\hfill
+% ---- NOT a lacuna: mixed colors ----
+\begin{subfigure}[b]{0.30\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.52]
+  \drawboard
+  \coordinate (N1) at (-0.2, -0.2);
+  \coordinate (N2) at (1.5, 0.8);
+  % Strands — mixed!
+  \draw[bstrand] (N1) to[out=-22, in=158] (A5);
+  \draw[bstrand] (N1) to[out=62, in=-118] (A2);
+  \draw[wstrand] (N2) to[out=92, in=-88] (A2);
+  \draw[wstrand] (N1) to[out=28, in=-152] (N2);
+  \node[game node] at (N1) {};
+  \node[game node] at (N2) {};
+  \node[font=\scriptsize\sffamily, text=black!50] at (0.7, 1.0)
+    {\itshape mixed};
+\end{tikzpicture}
+\caption{Not a Lacuna.  The triangle is interior, but its boundary has
+both \textcolor{pblack}{Black} and \textcolor{pwhite}{Red} strands.}
+\end{subfigure}
+\hfill
+% ---- NOT a lacuna: touches arc ----
+\begin{subfigure}[b]{0.30\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.52]
+  \drawboard
+  \coordinate (N1) at (0, 0);
+  \draw[bstrand] (N1) to[out=62, in=-98] (A2);
+  \draw[bstrand] (N1) to[out=28, in=-165] (A3);
+  \node[game node] at (N1) {};
+  \node[font=\scriptsize\sffamily, text=black!50] at (46:1.85)
+    {\itshape has arc};
+  \draw[-{Stealth}, thin, black!30] (46:2.15) -- (46:2.7);
+\end{tikzpicture}
+\caption{Not a Lacuna.  All strands are Black, but the wedge includes
+an outer-circle arc between anchors~2 and~3.}
+\end{subfigure}
+\caption{What is---and is not---a Lacuna.}
+\label{fig:lacuna}
+\end{figure}
+
+
+% ============================================================
+%  CHAPTER 6: SCORING \& WINNING
+% ============================================================
+\chapter{Scoring \& Winning}
+
+\section{Scoring}
+
+Each player's score is the \textbf{sum of the boundary lengths} of all
+Lacunae of their color.
+
+Recall that boundary length counts the number of strand segments on a
+Lacuna's boundary.  Outer-circle arcs never contribute (and a Lacuna
+never has any, by definition).
+
+\begin{tipbox}
+A small triangle of three strands scores~3.  A larger enclosed region
+bounded by seven strands scores~7.  Bigger Lacunae are harder to build
+but worth much more.
+\end{tipbox}
+
+\section{End of the Game}
+
+The game ends when the active player cannot make a legal move with
+$k = 1$.  That is, there is no live region in which a node can be placed
+and connected to at least one boundary vertex with a free socket.
+
+No further moves or sealing occur after the game ends.
+
+\section{Determining the Winner}
+
+The player with the higher total score wins.  If scores are tied, the
+game is a draw.
+
+
+% ============================================================
+%  CHAPTER 7: THE OPENING EXCHANGE (PIE RULE)
+% ============================================================
+\chapter{The Opening Exchange}
+
+After the very first turn of the game, the second player may choose to
+\textbf{swap colors} with the first player.
+
+If the swap occurs:
+\begin{itemize}
+  \item The players exchange colors.
+  \item All existing strands keep their original color.
+  \item It is now the original first player's turn again (since that
+        player is now the second-turn color).
+\end{itemize}
+
+If no swap occurs, play continues normally.
+
+\begin{tipbox}
+This rule (often called the \emph{pie rule}) discourages an overly strong
+opening move.  If your first move is too good, your opponent simply takes
+your color and all the strands you just drew.
+\end{tipbox}
+
+
+% ============================================================
+%  CHAPTER 8: YOUR FIRST GAME — A WALKTHROUGH
+% ============================================================
+\chapter{Your First Game}\label{ch:walkthrough}
+
+Let's play through the first five turns of a sample game.  We will track
+every detail: tension draws, socket counts, and region changes.
+
+Throughout this walkthrough, \textbf{\textcolor{pblack}{Black}} is
+represented by dark lines and
+\textbf{\textcolor{pwhite}{Red}} by
+\textcolor{pwhite}{the lighter accent lines}.
+
+%% ---- TURN 1 ----
+\section{Turn 1 --- Black}
+
+\textbf{Tension draw:} Black pulls a \fbox{2} and a \fbox{1} from the
+bag.  Black keeps the~2 ($t = 2$) and returns the~1.
+
+\textbf{Move ($k = 2$):} Black places node~$N_1$ near the centre of the
+circle and draws two strands---one to anchor~1 (top) and one to
+anchor~7 (bottom).
+
+\textbf{Result:} The circle is split into a \emph{left region} and a
+\emph{right region}.  $N_1$ receives $k - 1 = 1$ free socket.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.78]
+  \drawboard
+  % N1
+  \coordinate (N1) at (0.1, 0.1);
+  \draw[bstrand] (N1) to[out=93, in=-87] (A1);
+  \draw[bstrand] (N1) to[out=-87, in=93] (A7);
+  \node[game node] at (N1) {};
+  \node[node label, anchor=west] at (0.35, 0.1) {$N_1$\,\textsf{(1)}};
+  % Socket annotations on used anchors
+  \node[sock] at (90:2.4) {(1)};
+  \node[sock] at (-90:2.4) {(1)};
+  % Region labels
+  \node[font=\footnotesize\itshape, text=black!40] at (-1.5, 0) {left};
+  \node[font=\footnotesize\itshape, text=black!40] at (1.5, 0) {right};
+\end{tikzpicture}
+\caption{After Turn~1.  Two Black strands bisect the circle.  Numbers in
+parentheses show remaining free sockets.}
+\label{fig:wt1}
+\end{figure}
+
+
+%% ---- TURN 2 ----
+\section{Turn 2 --- Red (White)}
+
+Before playing, the second player (Red) decides whether to invoke the pie
+rule and swap colors.  Red decides \textbf{not to swap}---Black's opening
+is balanced.
+
+\textbf{Tension draw:} Red pulls a \fbox{2} and a \fbox{1}.  Red keeps
+the~2 ($t = 2$) and returns the~1.
+
+\textbf{Move ($k = 2$):} Red places node~$N_2$ in the \emph{right}
+region and draws two strands---one to anchor~3 and one to anchor~4.
+
+\textbf{Result:} The right region is divided.  A small wedge forms
+between anchor~3, anchor~4, and~$N_2$.  $N_2$ receives $k-1 = 1$ free
+socket.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.78]
+  \drawboard
+  % N1 (from Turn 1)
+  \coordinate (N1) at (0.1, 0.1);
+  \draw[bstrand] (N1) to[out=93, in=-87] (A1);
+  \draw[bstrand] (N1) to[out=-87, in=93] (A7);
+  \node[game node] at (N1) {};
+  \node[node label, anchor=east] at (-0.15, 0.1) {$N_1$\,\textsf{(1)}};
+  % N2
+  \coordinate (N2) at (2.05, 0.35);
+  \draw[wstrand] (N2) to[out=42, in=-120] (A3);
+  \draw[wstrand] (N2) to[out=-8, in=172] (A4);
+  \node[game node] at (N2) {};
+  \node[node label, anchor=north] at (2.05, -0.05) {$N_2$\,\textsf{(1)}};
+  % Socket annotations
+  \node[sock] at (90:2.4) {(1)};
+  \node[sock] at (-90:2.4) {(1)};
+  \node[sock] at (30:2.4) {(1)};
+  \node[sock] at (0:2.4) {(1)};
+\end{tikzpicture}
+\caption{After Turn~2.  Red's two strands create a small wedge near
+anchors~3--4.}
+\label{fig:wt2}
+\end{figure}
+
+
+%% ---- TURN 3 ----
+\section{Turn 3 --- Black}
+
+\textbf{Tension draw:} Black pulls a \fbox{3} and a \fbox{2}.  Black
+keeps the~3 ($t = 3$).
+
+\textbf{Move ($k = 3$):} Black places node~$N_3$ in the \emph{left}
+region and draws three strands---to anchor~10, anchor~12, and~$N_1$.
+
+\textbf{Socket update:}
+\begin{itemize}
+  \item Anchor~10: $2 \to 1$.
+  \item Anchor~12: $2 \to 1$.
+  \item $N_1$: $1 \to 0$ (fully connected).
+  \item $N_3$ receives $k - 1 = 2$ free sockets.
+\end{itemize}
+
+\textbf{Result:} The left region is divided into three sub-regions by the
+three strands fanning out from~$N_3$.  None of them are interior (each
+touches the outer circle), so no Lacuna is sealed.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.78]
+  \drawboard
+  % N1
+  \coordinate (N1) at (0.1, 0.1);
+  \draw[bstrand] (N1) to[out=93, in=-87] (A1);
+  \draw[bstrand] (N1) to[out=-87, in=93] (A7);
+  % N2
+  \coordinate (N2) at (2.05, 0.35);
+  \draw[wstrand] (N2) to[out=42, in=-120] (A3);
+  \draw[wstrand] (N2) to[out=-8, in=172] (A4);
+  % N3
+  \coordinate (N3) at (-1.2, 0.5);
+  \draw[bstrand] (N3) to[out=170, in=5] (A10);
+  \draw[bstrand] (N3) to[out=110, in=-68] (A12);
+  \draw[bstrand] (N3) to[out=-12, in=168] (N1);
+  % Nodes (draw last so they sit on top)
+  \node[game node] at (N1) {};
+  \node[game node] at (N2) {};
+  \node[game node] at (N3) {};
+  % Labels
+  \node[node label, anchor=south west] at (0.25, 0.2)
+    {$N_1$\,\textsf{(0)}};
+  \node[node label, anchor=north] at (2.05, -0.05)
+    {$N_2$\,\textsf{(1)}};
+  \node[node label, anchor=east] at (-1.5, 0.2)
+    {$N_3$\,\textsf{(2)}};
+  % Socket annotations
+  \node[sock] at (90:2.4) {(1)};
+  \node[sock] at (-90:2.4) {(1)};
+  \node[sock] at (30:2.4) {(1)};
+  \node[sock] at (0:2.4) {(1)};
+  \node[sock] at (180:2.4) {(1)};
+  \node[sock] at (120:2.4) {(1)};
+\end{tikzpicture}
+\caption{After Turn~3.  Black's three strands from~$N_3$ divide the left
+region into three sub-regions.  $N_1$ is now fully connected (0~sockets).}
+\label{fig:wt3}
+\end{figure}
+
+
+%% ---- TURN 4 ----
+\section{Turn 4 --- Red Seals a Lacuna!}
+
+\textbf{Tension draw:} Red pulls a \fbox{2} and a \fbox{2}.  Red keeps
+one ($t = 2$) and returns the other.
+
+\textbf{Move ($k = 2$):} Red places node~$N_4$ in the right region
+(near~$N_2$ and anchor~3) and draws two strands---one to anchor~3 and one
+to~$N_2$.
+
+\textbf{Socket update:}
+\begin{itemize}
+  \item Anchor~3: $1 \to 0$.
+  \item $N_2$: $1 \to 0$.
+  \item $N_4$ receives $k - 1 = 1$ free socket.
+\end{itemize}
+
+\textbf{Sealing check:} The triangle formed by $N_2$, anchor~3,
+and~$N_4$ has three boundary strands:
+\begin{itemize}[label=---]
+  \item $N_2 \to \text{anchor\,3}$ \textcolor{pwhite}{(Red, Turn~2)}
+  \item $\text{anchor\,3} \to N_4$ \textcolor{pwhite}{(Red, Turn~4)}
+  \item $N_4 \to N_2$ \textcolor{pwhite}{(Red, Turn~4)}
+\end{itemize}
+All three strands are Red.  Anchor~3 is a point on the circle---no
+outer-circle arc is involved.  This triangle is an \textbf{interior
+region with a monochrome Red boundary}.
+
+\medskip
+\centerline{\Large $\Longrightarrow$ \textbf{\textcolor{pwhite}{Red Lacuna
+sealed!}}  Boundary length = 3.}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.78]
+  \drawboard
+  % N1
+  \coordinate (N1) at (0.1, 0.1);
+  \draw[bstrand] (N1) to[out=93, in=-87] (A1);
+  \draw[bstrand] (N1) to[out=-87, in=93] (A7);
+  % N3
+  \coordinate (N3) at (-1.2, 0.5);
+  \draw[bstrand] (N3) to[out=170, in=5] (A10);
+  \draw[bstrand] (N3) to[out=110, in=-68] (A12);
+  \draw[bstrand] (N3) to[out=-12, in=168] (N1);
+  % N2
+  \coordinate (N2) at (2.05, 0.35);
+  \draw[wstrand] (N2) to[out=-8, in=172] (A4);
+  % N4
+  \coordinate (N4) at (1.5, 1.3);
+  % Sealed triangle fill
+  \begin{scope}[on background layer]
+    \fill[sealed] (N2.center) -- (A3.center) -- (N4.center) -- cycle;
+  \end{scope}
+  % Triangle strands (Red)
+  \draw[wstrand] (N2) to[out=42, in=-120] (A3);
+  \draw[wstrand] (N4) to[out=18, in=-155] (A3);
+  \draw[wstrand] (N4) to[out=-95, in=68] (N2);
+  % Nodes
+  \node[game node] at (N1) {};
+  \node[game node] at (N2) {};
+  \node[game node] at (N3) {};
+  \node[game node] at (N4) {};
+  % Labels
+  \node[node label, anchor=south west] at (0.25, 0.2)
+    {$N_1$\,\textsf{(0)}};
+  \node[node label, anchor=north east] at (1.85, 0.0)
+    {$N_2$\,\textsf{(0)}};
+  \node[node label, anchor=east] at (-1.5, 0.2)
+    {$N_3$\,\textsf{(2)}};
+  \node[node label, anchor=south] at (1.5, 1.55)
+    {$N_4$\,\textsf{(1)}};
+  % Lacuna label
+  \node[font=\scriptsize\sffamily, text=pwhite] at (1.85, 0.85)
+    {BL\,=\,3};
+  % Socket annotations
+  \node[sock] at (90:2.4) {(1)};
+  \node[sock] at (-90:2.4) {(1)};
+  \node[sock] at (30:2.4) {(0)};
+  \node[sock] at (0:2.4) {(1)};
+  \node[sock] at (180:2.4) {(1)};
+  \node[sock] at (120:2.4) {(1)};
+\end{tikzpicture}
+\caption{After Turn~4.  The shaded triangle near anchor~3 is a sealed
+\textcolor{pwhite}{Red} Lacuna with boundary length~3.}
+\label{fig:wt4}
+\end{figure}
+
+
+%% ---- TURN 5 ----
+\section{Turn 5 --- Black Answers!}
+
+\textbf{Tension draw:} Black pulls a \fbox{2} and a \fbox{1}.  Black
+keeps the~2 ($t = 2$).
+
+\textbf{Move ($k = 2$):} Black places node~$N_5$ in the sub-region
+between anchor~12, anchor~11, $N_3$, and the outer circle, then draws two
+strands---one to anchor~12 and one to~$N_3$.
+
+\textbf{Socket update:}
+\begin{itemize}
+  \item Anchor~12: $1 \to 0$.
+  \item $N_3$: $2 \to 1$.
+  \item $N_5$ receives $k - 1 = 1$ free socket.
+\end{itemize}
+
+\textbf{Sealing check:} The triangle $N_3$--anchor\,12--$N_5$ has three
+boundary strands:
+\begin{itemize}[label=---]
+  \item $N_3 \to \text{anchor\,12}$ \textcolor{pblack}{(Black, Turn~3)}
+  \item $\text{anchor\,12} \to N_5$ \textcolor{pblack}{(Black, Turn~5)}
+  \item $N_5 \to N_3$ \textcolor{pblack}{(Black, Turn~5)}
+\end{itemize}
+All Black, interior region.
+
+\medskip
+\centerline{\Large $\Longrightarrow$ \textbf{Black Lacuna sealed!}
+Boundary length = 3.}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.78]
+  \drawboard
+  % N1
+  \coordinate (N1) at (0.1, 0.1);
+  \draw[bstrand] (N1) to[out=93, in=-87] (A1);
+  \draw[bstrand] (N1) to[out=-87, in=93] (A7);
+  % N3
+  \coordinate (N3) at (-1.2, 0.5);
+  \draw[bstrand] (N3) to[out=170, in=5] (A10);
+  \draw[bstrand] (N3) to[out=-12, in=168] (N1);
+  % N2
+  \coordinate (N2) at (2.05, 0.35);
+  \draw[wstrand] (N2) to[out=-8, in=172] (A4);
+  % N4 — sealed lacuna (Red)
+  \coordinate (N4) at (1.5, 1.3);
+  \begin{scope}[on background layer]
+    \fill[sealed] (N2.center) -- (A3.center) -- (N4.center) -- cycle;
+  \end{scope}
+  \draw[wstrand] (N2) to[out=42, in=-120] (A3);
+  \draw[wstrand] (N4) to[out=18, in=-155] (A3);
+  \draw[wstrand] (N4) to[out=-95, in=68] (N2);
+  % N5 — new Black lacuna
+  \coordinate (N5) at (-2.1, 1.7);
+  \begin{scope}[on background layer]
+    \fill[sealed] (N3.center) -- (A12.center) -- (N5.center) -- cycle;
+  \end{scope}
+  \draw[bstrand] (N3) to[out=110, in=-68] (A12);
+  \draw[bstrand] (N5) to[out=75, in=-115] (A12);
+  \draw[bstrand] (N5) to[out=-45, in=145] (N3);
+  % Nodes (on top)
+  \node[game node] at (N1) {};
+  \node[game node] at (N2) {};
+  \node[game node] at (N3) {};
+  \node[game node] at (N4) {};
+  \node[game node] at (N5) {};
+  % Labels
+  \node[node label, anchor=south west] at (0.25, 0.2)
+    {$N_1$\,\textsf{(0)}};
+  \node[node label, anchor=north east] at (1.85, 0.0)
+    {$N_2$\,\textsf{(0)}};
+  \node[node label, anchor=north east] at (-1.4, 0.15)
+    {$N_3$\,\textsf{(1)}};
+  \node[node label, anchor=south] at (1.5, 1.55)
+    {$N_4$\,\textsf{(1)}};
+  \node[node label, anchor=east] at (-2.4, 1.5)
+    {$N_5$\,\textsf{(1)}};
+  % Lacuna labels
+  \node[font=\scriptsize\sffamily, text=pwhite] at (1.85, 0.85)
+    {BL\,=\,3};
+  \node[font=\scriptsize\sffamily, text=pblack] at (-1.4, 1.25)
+    {BL\,=\,3};
+  % Socket annotations
+  \node[sock] at (90:2.4) {(1)};
+  \node[sock] at (-90:2.4) {(1)};
+  \node[sock] at (30:2.4) {(0)};
+  \node[sock] at (0:2.4) {(1)};
+  \node[sock] at (180:2.4) {(1)};
+  \node[sock] at (120:2.4) {(0)};
+\end{tikzpicture}
+\caption{After Turn~5.  Black seals a Lacuna near anchor~12 (left),
+matching Red's Lacuna near anchor~3 (right).  Score: Black~3, Red~3.}
+\label{fig:wt5}
+\end{figure}
+
+\section{Score After Five Turns}
+
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Player} & \textbf{Lacunae (boundary lengths)} & \textbf{Total} \\
+\midrule
+\textcolor{pblack}{Black}  & 3 & \textbf{3} \\
+\textcolor{pwhite}{Red}    & 3 & \textbf{3} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The score is tied!  The game continues---there are still many live
+regions with available sockets.  Both players will jockey to create
+larger Lacunae for higher-scoring enclosures.
+
+\section{Socket Summary}
+
+The table below tracks every vertex's free sockets through the first
+five turns.
+
+\begin{center}
+\small
+\begin{tabular}{l*{6}{>{\centering\arraybackslash}p{0.8cm}}}
+\toprule
+\textbf{Vertex}
+  & \textbf{Setup}
+  & \textbf{T\,1}
+  & \textbf{T\,2}
+  & \textbf{T\,3}
+  & \textbf{T\,4}
+  & \textbf{T\,5} \\
+\midrule
+Anchor 1   & 2 & 1 & 1 & 1 & 1 & 1 \\
+Anchor 3   & 2 & 2 & 1 & 1 & 0 & 0 \\
+Anchor 4   & 2 & 2 & 1 & 1 & 1 & 1 \\
+Anchor 7   & 2 & 1 & 1 & 1 & 1 & 1 \\
+Anchor 10  & 2 & 2 & 2 & 1 & 1 & 1 \\
+Anchor 12  & 2 & 2 & 2 & 1 & 1 & 0 \\
+Others     & 2 & 2 & 2 & 2 & 2 & 2 \\
+\midrule
+$N_1$      & --- & 1 & 1 & 0 & 0 & 0 \\
+$N_2$      & --- & --- & 1 & 1 & 0 & 0 \\
+$N_3$      & --- & --- & --- & 2 & 2 & 1 \\
+$N_4$      & --- & --- & --- & --- & 1 & 1 \\
+$N_5$      & --- & --- & --- & --- & --- & 1 \\
+\midrule
+\textbf{Total} & 24 & 23 & 22 & 21 & 20 & 19 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Notice that the total drops by exactly~1 each turn---the resource
+invariant (Section~\ref{sec:socketupdate}) in action.
+
+
+% ============================================================
+%  APPENDIX: QUICK REFERENCE
+% ============================================================
+\appendix
+\chapter{Quick Reference}
+
+\section*{Setup}
+\begin{itemize}
+  \item Draw the outer circle with 12 anchors (2 sockets each).
+  \item Fill the tension bag: 9$\times$``1'', 9$\times$``2'',
+        9$\times$``3''.
+  \item Choose first player and assign colors.
+\end{itemize}
+
+\section*{Turn Sequence}
+\begin{enumerate}
+  \item Draw 2 tension tokens; keep one ($t$), return the other.
+  \item Choose $k$ ($1 \le k \le t$).
+  \item Place 1 new node in a live region.
+  \item Draw $k$ strands from the node to $k$ distinct boundary vertices
+        (each with $\ge 1$ free socket).
+        If fewer than $k$ are available, reduce $k$ (min~1).
+  \item Update sockets: each target vertex $-1$; new node gets $k-1$.
+  \item Seal any new Lacunae (interior + monochrome boundary).
+\end{enumerate}
+
+\section*{Lacuna Conditions}
+A region seals as a Lacuna of color~C when:
+\begin{enumerate}
+  \item No outer-circle arc on its boundary (interior).
+  \item Every strand on every boundary component is color~C (monochrome).
+\end{enumerate}
+
+\section*{Scoring}
+Score = sum of boundary lengths of your Lacunae.\\
+Boundary length = number of strand segments on the boundary.
+
+\section*{Game End}
+The game ends when the active player cannot make a legal $k=1$ move.
+Highest score wins; tied scores are a draw.
+
+\section*{Pie Rule}
+After Turn~1, the second player may swap colors.
+
+\vfill
+\begin{center}
+\textit{The game is governed purely by topology.\\
+Drawing precision, scale, and geometry have no effect\\
+beyond connectivity, enclosure, and intersection validity.}
+\end{center}
+
+\end{document}
