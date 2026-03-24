@@ -312,12 +312,17 @@ function onStateUpdate(
     onUndoStrand: () => {
       undoLastStrand();
       const info = getInteractionState();
-      renderTurnPanel(panelContainer, currentState!, mySlot, dummyCallbacks(), info);
+      renderTurnPanel(panelContainer, currentState!, mySlot, makeUndoCallbacks(panelContainer), info);
+    },
+    onUndoTarget: () => {
+      undoTargetSelection();
+      const info = getInteractionState();
+      renderTurnPanel(panelContainer, currentState!, mySlot, makeUndoCallbacks(panelContainer), info);
     },
     onUndoNode: () => {
       undoNodePlacement();
       const info = getInteractionState();
-      renderTurnPanel(panelContainer, currentState!, mySlot, dummyCallbacks(), info);
+      renderTurnPanel(panelContainer, currentState!, mySlot, makeUndoCallbacks(panelContainer), info);
     },
   }, interactionInfo);
 
@@ -358,8 +363,11 @@ function makeUndoCallbacks(panelContainer: HTMLElement) {
     onChooseTension: () => {},
     onChooseK: () => {},
     onConfirmMove: () => {},
+    onUndoTarget: () => {
+      undoTargetSelection();
+      rerender();
+    },
     onUndoStrand: () => {
-      // In drawPath phase: undo waypoint; in selectTarget phase: undo last completed strand
       const info = getInteractionState();
       if (info.phase === 'drawPath') {
         undoLastWaypoint();
@@ -381,6 +389,7 @@ function dummyCallbacks() {
     onChooseK: () => {},
     onConfirmMove: () => {},
     onUndoStrand: () => {},
+    onUndoTarget: () => {},
     onUndoNode: () => {},
   };
 }

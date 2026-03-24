@@ -8,6 +8,7 @@ export interface TurnPanelCallbacks {
   onChooseK: (k: number) => void;
   onConfirmMove: () => void;
   onUndoStrand: () => void;
+  onUndoTarget: () => void;
   onUndoNode: () => void;
 }
 
@@ -188,7 +189,7 @@ function renderDrawPathPhase(
   `;
 
   panel.querySelector('#btn-undo-wp')?.addEventListener('click', () => callbacks.onUndoStrand());
-  panel.querySelector('#btn-undo-target')?.addEventListener('click', () => callbacks.onUndoStrand());
+  panel.querySelector('#btn-undo-target')?.addEventListener('click', () => callbacks.onUndoTarget());
   panel.querySelector('#btn-undo-node')?.addEventListener('click', () => callbacks.onUndoNode());
 }
 
