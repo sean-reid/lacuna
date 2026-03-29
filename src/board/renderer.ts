@@ -13,6 +13,7 @@ import {
   ANCHOR_COUNT,
   anchorPosition,
   anchorAngle,
+  chaikinSmooth,
 } from '../board/geometry';
 import type { Face } from '../game/topology';
 import { enumerateFaces } from '../game/topology';
@@ -368,16 +369,35 @@ function renderNodes(layer: SVGGElement, board: BoardState): void {
     });
     circle.dataset.vertexId = vertex.id;
     layer.appendChild(circle);
+
+    // Socket count badge (only if node has free sockets)
+    if (vertex.free > 0) {
+      const badge = svgEl('text', {
+        x: vertex.x + 0.15,
+        y: -vertex.y + 0.05,
+        'text-anchor': 'start',
+        'dominant-baseline': 'central',
+        fill: '#888',
+        'font-size': 0.18,
+        'font-family': 'system-ui, sans-serif',
+      });
+      badge.textContent = String(vertex.free);
+      badge.style.pointerEvents = 'none';
+      layer.appendChild(badge);
+    }
   }
 }
 
 // ── Render anchors ──
 
-function renderAnchors(layer: SVGGElement): void {
+function renderAnchors(layer: SVGGElement, board: BoardState): void {
   clearChildren(layer);
 
   for (let i = 1; i <= ANCHOR_COUNT; i++) {
     const pos = anchorPosition(i);
+    const vid = `A${i}`;
+    const vertex = board.vertices[vid];
+    const free = vertex?.free ?? 2;
 
     // Anchor dot
     const dot = svgEl('circle', {
@@ -386,7 +406,7 @@ function renderAnchors(layer: SVGGElement): void {
       r: ANCHOR_RADIUS,
       fill: COLOR_ANCHOR_FILL,
     });
-    dot.dataset.vertexId = `A${i}`;
+    dot.dataset.vertexId = vid;
     layer.appendChild(dot);
 
     // Anchor label positioned just outside the circle
@@ -404,6 +424,22 @@ function renderAnchors(layer: SVGGElement): void {
     });
     label.textContent = String(i);
     layer.appendChild(label);
+
+    // Socket count — small pip(s) inside the anchor label area
+    if (free < 2) {
+      const sockLabel = svgEl('text', {
+        x: lx,
+        y: -ly + 0.28,
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+        fill: free === 0 ? '#ccc' : '#888',
+        'font-size': 0.2,
+        'font-family': 'system-ui, sans-serif',
+      });
+      sockLabel.textContent = free === 0 ? '\u2013' : `${free}`;
+      sockLabel.style.pointerEvents = 'none';
+      layer.appendChild(sockLabel);
+    }
   }
 }
 
@@ -453,7 +489,7 @@ export function renderBoard(svg: SVGSVGElement, state: GameState): void {
   renderSealedRegions(getLayer(svg, 'sealed-regions'), state);
   renderOuterCircle(getLayer(svg, 'outer-circle'));
   renderNodes(getLayer(svg, 'nodes'), state.board);
-  renderAnchors(getLayer(svg, 'anchors'));
+  renderAnchors(getLayer(svg, 'anchors'), state.board);
   renderInteraction(getLayer(svg, 'interaction'), state.board);
 }
 
@@ -619,27 +655,3 @@ export function drawLivePolyline(
   }
 }
 
-/** Chaikin's corner-cutting smoothing. Preserves endpoints. */
-function chaikinSmooth(
-  pts: Array<{ x: number; y: number }>,
-  iterations = 2,
-): Array<{ x: number; y: number }> {
-  if (pts.length <= 2) return pts;
-  let current = pts;
-  for (let iter = 0; iter < iterations; iter++) {
-    const next: Array<{ x: number; y: number }> = [current[0]];
-    for (let i = 0; i < current.length - 1; i++) {
-      const a = current[i];
-      const b = current[i + 1];
-      if (i > 0) {
-        next.push({ x: a.x * 0.75 + b.x * 0.25, y: a.y * 0.75 + b.y * 0.25 });
-      }
-      if (i < current.length - 2) {
-        next.push({ x: a.x * 0.25 + b.x * 0.75, y: a.y * 0.25 + b.y * 0.75 });
-      }
-    }
-    next.push(current[current.length - 1]);
-    current = next;
-  }
-  return current;
-}

@@ -370,3 +370,28 @@ export function arcPolyline(
   }
   return points;
 }
+
+/** Chaikin's corner-cutting smoothing. Preserves endpoints. */
+export function chaikinSmooth(
+  pts: Array<{ x: number; y: number }>,
+  iterations = 2,
+): Array<{ x: number; y: number }> {
+  if (pts.length <= 2) return pts;
+  let current = pts;
+  for (let iter = 0; iter < iterations; iter++) {
+    const next: Array<{ x: number; y: number }> = [current[0]];
+    for (let i = 0; i < current.length - 1; i++) {
+      const a = current[i];
+      const b = current[i + 1];
+      if (i > 0) {
+        next.push({ x: a.x * 0.75 + b.x * 0.25, y: a.y * 0.75 + b.y * 0.25 });
+      }
+      if (i < current.length - 2) {
+        next.push({ x: a.x * 0.25 + b.x * 0.75, y: a.y * 0.25 + b.y * 0.75 });
+      }
+    }
+    next.push(current[current.length - 1]);
+    current = next;
+  }
+  return current;
+}

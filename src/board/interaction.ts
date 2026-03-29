@@ -1,4 +1,4 @@
-// ── Board interaction: click handling, free-draw strand paths ──
+// ── Board interaction: click to place node, drag to draw strands ──
 
 import type { BoardState, PlayerColor, Vertex } from '../game/state';
 import {
@@ -36,7 +36,7 @@ export type InteractionCallback = (move: MoveInProgress) => void;
 
 // ── State ──
 
-type Phase = 'idle' | 'placeNode' | 'selectTarget' | 'drawPath';
+type Phase = 'idle' | 'placeNode' | 'drawStrand';
 
 interface InteractionState {
   phase: Phase;
@@ -46,9 +46,11 @@ interface InteractionState {
   nodeY: number;
   face: Face | null;
   completedStrands: StrandPath[];   // strands already drawn this turn
-  currentTarget: string | null;     // vertex being drawn to
+  dragging: boolean;                // currently dragging a strand path
   currentWaypoints: Array<{ x: number; y: number }>; // path being drawn
 }
+
+const MIN_WAYPOINT_DISTANCE = 0.12; // board-unit threshold between sampled drag points
 
 let state: InteractionState = {
   phase: 'idle',
@@ -58,7 +60,7 @@ let state: InteractionState = {
   nodeY: 0,
   face: null,
   completedStrands: [],
-  currentTarget: null,
+  dragging: false,
   currentWaypoints: [],
 };
 
@@ -104,7 +106,7 @@ export function beginNodePlacement(
     nodeY: 0,
     face: null,
     completedStrands: [],
-    currentTarget: null,
+    dragging: false,
     currentWaypoints: [],
   };
 
@@ -113,8 +115,8 @@ export function beginNodePlacement(
   hideNodePreview(svg);
 }
 
-/** Handle a click on the board SVG */
-export function handleBoardClick(
+/** Handle pointer down on the board SVG */
+export function handleBoardPointerDown(
   svg: SVGSVGElement,
   board: BoardState,
   clientX: number,
@@ -123,21 +125,15 @@ export function handleBoardClick(
   const pos = svgToBoard(svg, clientX, clientY);
   currentBoard = board;
 
-  switch (state.phase) {
-    case 'placeNode':
-      handleNodeClick(pos.x, pos.y, board);
-      break;
-    case 'selectTarget':
-      handleTargetClick(pos.x, pos.y, board);
-      break;
-    case 'drawPath':
-      handlePathClick(pos.x, pos.y, board);
-      break;
+  if (state.phase === 'placeNode') {
+    handleNodeClick(pos.x, pos.y, board);
+  } else if (state.phase === 'drawStrand') {
+    startDrag(pos.x, pos.y);
   }
 }
 
-/** Handle mouse/touch move for preview */
-export function handleBoardHover(
+/** Handle pointer move on the board SVG */
+export function handleBoardPointerMove(
   svg: SVGSVGElement,
   clientX: number,
   clientY: number,
@@ -146,52 +142,31 @@ export function handleBoardHover(
 
   if (state.phase === 'placeNode') {
     showNodePreview(svg, pos.x, pos.y);
-  } else if (state.phase === 'drawPath' && state.currentWaypoints.length > 0) {
-    // Show preview line from last waypoint to cursor
-    drawLivePolyline(svg, state.currentWaypoints, currentColor, { x: pos.x, y: pos.y });
+  } else if (state.phase === 'drawStrand' && state.dragging) {
+    sampleDragPoint(pos.x, pos.y);
   }
 }
 
-/** Undo the last waypoint in the current path */
-export function undoLastWaypoint(): void {
-  if (state.phase !== 'drawPath' || !currentSvg) return;
-
-  if (state.currentWaypoints.length > 1) {
-    state.currentWaypoints.pop();
-    drawLivePolyline(currentSvg, state.currentWaypoints, currentColor, null);
-  }
-  onStateChange?.();
+/** Handle pointer up on the board SVG */
+export function handleBoardPointerUp(
+  svg: SVGSVGElement,
+  board: BoardState,
+  clientX: number,
+  clientY: number,
+): void {
+  if (state.phase !== 'drawStrand' || !state.dragging) return;
+  currentBoard = board;
+  const pos = svgToBoard(svg, clientX, clientY);
+  finishDrag(pos.x, pos.y, board);
 }
 
-/** Undo the current strand target — go back to target selection */
-export function undoTargetSelection(): void {
-  if (!currentSvg || !currentBoard) return;
-  if (state.phase !== 'drawPath' && state.phase !== 'selectTarget') return;
-
-  state.phase = 'selectTarget';
-  state.currentTarget = null;
-  state.currentWaypoints = [];
-  clearStrandPreviews(currentSvg);
-
-  if (state.face) {
-    const already = state.completedStrands.map(s => s.targetId);
-    const nodePos = { x: state.nodeX, y: state.nodeY };
-    const validTargets = getValidStrandTargets(state.face, currentBoard, already, nodePos);
-    clearHighlights(currentSvg);
-    highlightVertices(currentSvg, validTargets, currentBoard);
-  }
-
-  onStateChange?.();
-}
-
-/** Undo the last completed strand — remove it and go back to target selection */
+/** Undo the last completed strand — remove it and stay in drawStrand */
 export function undoLastStrand(): void {
   if (!currentSvg || !currentBoard) return;
 
   if (state.completedStrands.length > 0) {
     state.completedStrands.pop();
-    state.phase = 'selectTarget';
-    state.currentTarget = null;
+    state.dragging = false;
     state.currentWaypoints = [];
     clearStrandPreviews(currentSvg);
 
@@ -200,8 +175,7 @@ export function undoLastStrand(): void {
 
     if (state.face) {
       const already = state.completedStrands.map(s => s.targetId);
-      const nodePos = { x: state.nodeX, y: state.nodeY };
-      const validTargets = getValidStrandTargets(state.face, currentBoard, already, nodePos);
+      const validTargets = getValidStrandTargets(state.face, currentBoard, already);
       clearHighlights(currentSvg);
       highlightVertices(currentSvg, validTargets, currentBoard);
     }
@@ -220,7 +194,7 @@ export function undoNodePlacement(): void {
   state.nodeY = 0;
   state.face = null;
   state.completedStrands = [];
-  state.currentTarget = null;
+  state.dragging = false;
   state.currentWaypoints = [];
 
   clearHighlights(currentSvg);
@@ -240,7 +214,7 @@ export function cancelInteraction(): void {
   state = {
     phase: 'idle', originalK: 0, k: 0,
     nodeX: 0, nodeY: 0, face: null,
-    completedStrands: [], currentTarget: null, currentWaypoints: [],
+    completedStrands: [], dragging: false, currentWaypoints: [],
   };
 }
 
@@ -249,13 +223,11 @@ export function getInteractionState(): {
   phase: string;
   strandsDrawn: number;
   strandsNeeded: number;
-  waypointCount: number;
 } {
   return {
     phase: state.phase,
     strandsDrawn: state.completedStrands.length,
     strandsNeeded: state.k,
-    waypointCount: state.currentWaypoints.length,
   };
 }
 
@@ -267,8 +239,7 @@ function handleNodeClick(x: number, y: number, board: BoardState): void {
   const result = validateNodePlacement(x, y, board);
   if (!result.valid || !result.face) return;
 
-  const nodePos = { x, y };
-  const validTargets = getValidStrandTargets(result.face, board, [], nodePos);
+  const validTargets = getValidStrandTargets(result.face, board, []);
   if (validTargets.length === 0) return;
 
   // Auto-reduce k if needed
@@ -279,7 +250,7 @@ function handleNodeClick(x: number, y: number, board: BoardState): void {
   state.nodeX = x;
   state.nodeY = y;
   state.face = result.face;
-  state.phase = 'selectTarget';
+  state.phase = 'drawStrand';
   state.completedStrands = [];
 
   showNodePreview(currentSvg, x, y);
@@ -288,13 +259,43 @@ function handleNodeClick(x: number, y: number, board: BoardState): void {
   onStateChange?.();
 }
 
-function handleTargetClick(x: number, y: number, board: BoardState): void {
-  if (!currentSvg || !state.face) return;
+/** Begin collecting waypoints for a drag gesture (must start near the node) */
+function startDrag(x: number, y: number): void {
+  const distToNode = Math.hypot(x - state.nodeX, y - state.nodeY);
+  if (distToNode > 0.5) return; // must press near the node to start drawing
 
-  // Find nearest valid target vertex
+  state.dragging = true;
+  // Path always starts at the exact node position
+  state.currentWaypoints = [{ x: state.nodeX, y: state.nodeY }];
+}
+
+/** Sample a point during the drag, with minimum-distance filtering */
+function sampleDragPoint(x: number, y: number): void {
+  if (!currentSvg || state.currentWaypoints.length === 0) return;
+
+  // Only inside the circle
+  if (x * x + y * y >= BOARD_RADIUS * BOARD_RADIUS) return;
+
+  const last = state.currentWaypoints[state.currentWaypoints.length - 1];
+  const d = Math.hypot(x - last.x, y - last.y);
+  if (d < MIN_WAYPOINT_DISTANCE) return;
+
+  state.currentWaypoints.push({ x, y });
+
+  // Live preview of the strand being drawn
+  drawLivePolyline(currentSvg, state.currentWaypoints, currentColor, null);
+}
+
+/** Attempt to finish the drag at a valid target vertex */
+function finishDrag(x: number, y: number, board: BoardState): void {
+  if (!currentSvg || !state.face) {
+    cancelDrag();
+    return;
+  }
+
+  // Find nearest valid target
   const already = state.completedStrands.map(s => s.targetId);
-  const nodePos = { x: state.nodeX, y: state.nodeY };
-  const validTargets = getValidStrandTargets(state.face, board, already, nodePos);
+  const validTargets = getValidStrandTargets(state.face, board, already);
 
   let nearest: string | null = null;
   let nearestDist = Infinity;
@@ -302,71 +303,33 @@ function handleTargetClick(x: number, y: number, board: BoardState): void {
     const v = board.vertices[vid];
     if (!v) continue;
     const d = Math.hypot(v.x - x, v.y - y);
-    if (d < nearestDist && d < 0.5) {
+    if (d < nearestDist && d < 0.7) {
       nearestDist = d;
       nearest = vid;
     }
   }
-  if (!nearest) return;
 
-  // Validate the target
-  const result = validateStrand(
-    { x: state.nodeX, y: state.nodeY },
-    nearest, state.face, board, already,
-  );
-  if (!result.valid) return;
-
-  // Enter path drawing mode
-  state.currentTarget = nearest;
-  state.phase = 'drawPath';
-  state.currentWaypoints = [{ x: state.nodeX, y: state.nodeY }]; // start at node
-
-  clearHighlights(currentSvg);
-
-  // Highlight just the target vertex
-  highlightVertices(currentSvg, [nearest], board);
-
-  onStateChange?.();
-}
-
-function handlePathClick(x: number, y: number, board: BoardState): void {
-  if (!currentSvg || !state.currentTarget || !state.face) return;
-
-  const target = board.vertices[state.currentTarget];
-  if (!target) return;
-
-  // Check if click is near the target vertex — finish the path
-  const distToTarget = Math.hypot(x - target.x, y - target.y);
-  if (distToTarget < 0.4) {
-    finishPath(board);
+  if (!nearest) {
+    cancelDrag();
     return;
   }
 
-  // Check the point is inside the circle
-  if (x * x + y * y >= BOARD_RADIUS * BOARD_RADIUS) return;
+  // Validate the target topologically
+  const strandResult = validateStrand(
+    { x: state.nodeX, y: state.nodeY },
+    nearest, state.face, board, already,
+  );
+  if (!strandResult.valid) {
+    cancelDrag();
+    return;
+  }
 
-  // Add waypoint
-  state.currentWaypoints.push({ x, y });
-
-  // Draw the current path
-  drawLivePolyline(currentSvg, state.currentWaypoints, currentColor, null);
-
-  onStateChange?.();
-}
-
-function finishPath(board: BoardState): void {
-  if (!currentSvg || !state.currentTarget) return;
-
-  const target = board.vertices[state.currentTarget];
-  if (!target) return;
-
-  // Complete the path to the target
+  const target = board.vertices[nearest]!;
   const fullPath = [...state.currentWaypoints, { x: target.x, y: target.y }];
 
-  // Validate: no crossings with existing strands
-  const result = validatePath(fullPath, board);
-  // Check crossings against existing board strands
-  if (!result.valid) {
+  // Validate: no crossings with existing strands on the board
+  const pathResult = validatePath(fullPath, board);
+  if (!pathResult.valid) {
     rejectPath(fullPath);
     return;
   }
@@ -385,51 +348,68 @@ function finishPath(board: BoardState): void {
 
   // Accept the strand
   state.completedStrands.push({
-    targetId: state.currentTarget,
+    targetId: nearest,
     waypoints: fullPath,
   });
 
-  state.currentTarget = null;
+  state.dragging = false;
   state.currentWaypoints = [];
 
-  // Clear the in-progress path (dashed + solid live polyline)
+  // Clear live polyline
   const layer = currentSvg.querySelector('g.interaction');
   if (layer) layer.querySelectorAll('.live-polyline').forEach(p => p.remove());
 
-  // Redraw all completed strands so they stay visible
+  // Redraw all completed strands
   drawCompletedStrands(currentSvg, state.completedStrands, currentColor);
 
   // Check if we've drawn enough strands
   if (state.completedStrands.length >= state.k) {
     completeMove();
   } else {
-    // Go back to target selection for next strand
-    state.phase = 'selectTarget';
-    const already = state.completedStrands.map(s => s.targetId);
-    const nodePos = { x: state.nodeX, y: state.nodeY };
-    const validTargets = state.face
-      ? getValidStrandTargets(state.face, board, already, nodePos)
+    // Show targets for next strand
+    const nowAlready = state.completedStrands.map(s => s.targetId);
+    const nextTargets = state.face
+      ? getValidStrandTargets(state.face, board, nowAlready)
       : [];
 
-    if (validTargets.length === 0 && state.completedStrands.length >= 1) {
+    if (nextTargets.length === 0 && state.completedStrands.length >= 1) {
       state.k = state.completedStrands.length;
       completeMove();
     } else {
       clearHighlights(currentSvg);
-      highlightVertices(currentSvg, validTargets, board);
+      highlightVertices(currentSvg, nextTargets, board);
       onStateChange?.();
     }
   }
 }
 
-/** Flash the path red, then restore the in-progress path + completed strands */
+/** Cancel a drag without accepting — clear the in-progress path */
+function cancelDrag(): void {
+  if (!currentSvg || !currentBoard) return;
+
+  state.dragging = false;
+  state.currentWaypoints = [];
+
+  // Clear live polyline
+  const layer = currentSvg.querySelector('g.interaction');
+  if (layer) layer.querySelectorAll('.live-polyline').forEach(p => p.remove());
+
+  // Redraw completed strands (in case they were overlaid)
+  drawCompletedStrands(currentSvg, state.completedStrands, currentColor);
+}
+
+/** Flash the path red, then restore the completed strands */
 function rejectPath(fullPath: Array<{ x: number; y: number }>): void {
   if (!currentSvg) return;
   drawLivePolyline(currentSvg, fullPath, '#ff0000' as any, null);
+  state.dragging = false;
+  state.currentWaypoints = [];
   setTimeout(() => {
     if (currentSvg) {
       drawCompletedStrands(currentSvg, state.completedStrands, currentColor);
-      drawLivePolyline(currentSvg, state.currentWaypoints, currentColor, null);
+      // Clear the red flash
+      const layer = currentSvg.querySelector('g.interaction');
+      if (layer) layer.querySelectorAll('.live-polyline').forEach(p => p.remove());
     }
   }, 400);
   onStateChange?.();
@@ -453,4 +433,3 @@ function completeMove(): void {
 
   onMoveComplete?.(move);
 }
-

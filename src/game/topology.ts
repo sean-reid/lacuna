@@ -12,6 +12,7 @@ import {
   ANCHOR_COUNT,
   pointInPolygon,
   arcPolyline,
+  chaikinSmooth,
 } from '../board/geometry';
 
 // ── Exported types ──
@@ -85,8 +86,18 @@ export function enumerateFaces(board: BoardState): Face[] {
     const toV = board.vertices[strand.to];
     if (!fromV || !toV) continue;
 
-    const angleForward = normalizeAngle(angleTo(fromV, toV));
-    const angleBackward = normalizeAngle(angleTo(toV, fromV));
+    // Use actual waypoint direction at each endpoint so the planar embedding
+    // reflects the drawn curve, not just the straight line between endpoints.
+    let angleForward: number;
+    let angleBackward: number;
+    const wp = strand.waypoints;
+    if (wp && wp.length >= 2) {
+      angleForward = normalizeAngle(angleTo(fromV, wp[1]));
+      angleBackward = normalizeAngle(angleTo(toV, wp[wp.length - 2]));
+    } else {
+      angleForward = normalizeAngle(angleTo(fromV, toV));
+      angleBackward = normalizeAngle(angleTo(toV, fromV));
+    }
 
     halfEdges.push({
       from: strand.from,
@@ -311,10 +322,22 @@ function buildFacePolygon(
         }
       }
     } else {
-      // Strand edge: straight line from → to
-      const fromV = board.vertices[edge.from];
-      if (fromV) {
-        points.push({ x: fromV.x, y: fromV.y });
+      // Strand edge: follow Chaikin-smoothed waypoints so the polygon
+      // matches the visually rendered curve for point-in-polygon testing.
+      const strand = edge.strandId ? (board.strands ?? {})[edge.strandId] : null;
+      if (strand?.waypoints && strand.waypoints.length >= 2) {
+        const forward = edge.from === strand.from;
+        const raw = forward ? strand.waypoints : [...strand.waypoints].reverse();
+        const smoothed = chaikinSmooth(raw, 2);
+        // Add all points except the last (next edge's start provides it)
+        for (let i = 0; i < smoothed.length - 1; i++) {
+          points.push({ x: smoothed[i].x, y: smoothed[i].y });
+        }
+      } else {
+        const fromV = board.vertices[edge.from];
+        if (fromV) {
+          points.push({ x: fromV.x, y: fromV.y });
+        }
       }
     }
   }

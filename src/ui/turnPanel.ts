@@ -8,7 +8,6 @@ export interface TurnPanelCallbacks {
   onChooseK: (k: number) => void;
   onConfirmMove: () => void;
   onUndoStrand: () => void;
-  onUndoTarget: () => void;
   onUndoNode: () => void;
 }
 
@@ -50,10 +49,8 @@ export function renderTurnPanel(
     renderTensionPhase(panel, state, callbacks);
   } else if (firebasePhase === 'chooseK') {
     renderKPhase(panel, state, callbacks);
-  } else if (localPhase === 'drawPath') {
-    renderDrawPathPhase(panel, state, callbacks, interactionInfo);
-  } else if (localPhase === 'selectTarget') {
-    renderSelectTargetPhase(panel, state, callbacks, interactionInfo);
+  } else if (localPhase === 'drawStrand') {
+    renderDrawStrandPhase(panel, state, callbacks, interactionInfo);
   } else {
     renderPlaceNodePhase(panel, callbacks, interactionInfo);
   }
@@ -143,20 +140,19 @@ function renderPlaceNodePhase(
   `;
 }
 
-function renderSelectTargetPhase(
+function renderDrawStrandPhase(
   panel: HTMLElement,
   state: GameState,
   callbacks: TurnPanelCallbacks,
-  interactionInfo?: { phase: string; strandsDrawn: number; strandsNeeded: number; waypointCount?: number },
+  interactionInfo?: { phase: string; strandsDrawn: number; strandsNeeded: number },
 ): void {
   const drawn = interactionInfo?.strandsDrawn ?? 0;
   const needed = interactionInfo?.strandsNeeded ?? (state.turn.chosenK ?? 1);
-  const remaining = needed - drawn;
 
   panel.innerHTML = `
     <div class="turn-panel-content">
-      <p class="turn-label">Select Target <span class="strand-count">(${drawn}/${needed})</span></p>
-      <p class="turn-hint">Click a highlighted vertex to connect to</p>
+      <p class="turn-label">Draw Strand <span class="strand-count">(${drawn}/${needed})</span></p>
+      <p class="turn-hint">Drag from the board to a highlighted vertex</p>
       <div class="turn-undo-row">
         ${drawn > 0 ? '<button class="btn btn-link" id="btn-undo-strand">Undo last strand</button>' : ''}
         <button class="btn btn-link" id="btn-undo-node">Reposition node</button>
@@ -165,31 +161,6 @@ function renderSelectTargetPhase(
   `;
 
   panel.querySelector('#btn-undo-strand')?.addEventListener('click', () => callbacks.onUndoStrand());
-  panel.querySelector('#btn-undo-node')?.addEventListener('click', () => callbacks.onUndoNode());
-}
-
-function renderDrawPathPhase(
-  panel: HTMLElement,
-  state: GameState,
-  callbacks: TurnPanelCallbacks,
-  interactionInfo?: { phase: string; strandsDrawn: number; strandsNeeded: number; waypointCount?: number },
-): void {
-  const wpCount = interactionInfo?.waypointCount ?? 0;
-
-  panel.innerHTML = `
-    <div class="turn-panel-content">
-      <p class="turn-label">Draw Path</p>
-      <p class="turn-hint">Click to add waypoints. Click the target vertex to finish.</p>
-      <div class="turn-undo-row">
-        ${wpCount > 1 ? '<button class="btn btn-link" id="btn-undo-wp">Undo waypoint</button>' : ''}
-        <button class="btn btn-link" id="btn-undo-target">Pick different target</button>
-        <button class="btn btn-link" id="btn-undo-node">Reposition node</button>
-      </div>
-    </div>
-  `;
-
-  panel.querySelector('#btn-undo-wp')?.addEventListener('click', () => callbacks.onUndoStrand());
-  panel.querySelector('#btn-undo-target')?.addEventListener('click', () => callbacks.onUndoTarget());
   panel.querySelector('#btn-undo-node')?.addEventListener('click', () => callbacks.onUndoNode());
 }
 

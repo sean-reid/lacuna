@@ -10,12 +10,11 @@ import { isSpectator, renderJoinPrompt } from './ui/spectator';
 import { createBoardSVG, renderBoard } from './board/renderer';
 import {
   beginNodePlacement,
-  handleBoardClick,
-  handleBoardHover,
+  handleBoardPointerDown,
+  handleBoardPointerMove,
+  handleBoardPointerUp,
   cancelInteraction,
-  undoLastWaypoint,
   undoLastStrand,
-  undoTargetSelection,
   undoNodePlacement,
   getInteractionState,
 } from './board/interaction';
@@ -137,24 +136,33 @@ function enterGame(gameId: string): void {
   boardSvg = createBoardSVG();
   boardContainer.appendChild(boardSvg);
 
-  // Board tap/click handler — use pointerdown for mobile compatibility
+  // Disable browser touch gestures (scroll, zoom, long-press) on the board
+  boardSvg.style.touchAction = 'none';
+
+  // Board pointer handlers — pointerdown places nodes or starts strand drag
   boardSvg.addEventListener('pointerdown', (e) => {
     if (!boardSvg || !currentState || !mySlot) return;
     if (currentState.turn.activePlayer !== mySlot) return;
     e.preventDefault();
-    handleBoardClick(boardSvg, currentState.board, e.clientX, e.clientY);
+    // Capture so pointermove/pointerup fire even if finger leaves the SVG
+    boardSvg.setPointerCapture(e.pointerId);
+    handleBoardPointerDown(boardSvg, currentState.board, e.clientX, e.clientY);
   });
 
-  // Board hover/touch-move handler — drives live preview while drawing
+  // pointermove — drives node preview and strand drag sampling
   boardSvg.addEventListener('pointermove', (e) => {
     if (!boardSvg) return;
     e.preventDefault();
-    handleBoardHover(boardSvg, e.clientX, e.clientY);
+    handleBoardPointerMove(boardSvg, e.clientX, e.clientY);
   });
 
-  // Prevent default touch behaviors on the board (scroll, zoom)
-  boardSvg.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
-  boardSvg.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+  // pointerup — finishes strand drag near a valid target
+  boardSvg.addEventListener('pointerup', (e) => {
+    if (!boardSvg || !currentState || !mySlot) return;
+    if (currentState.turn.activePlayer !== mySlot) return;
+    e.preventDefault();
+    handleBoardPointerUp(boardSvg, currentState.board, e.clientX, e.clientY);
+  });
 
   // Subscribe to game state
   unsubscribe = subscribeToGame(gameId, (state) => {
@@ -314,11 +322,6 @@ function onStateUpdate(
       const info = getInteractionState();
       renderTurnPanel(panelContainer, currentState!, mySlot, makeUndoCallbacks(panelContainer), info);
     },
-    onUndoTarget: () => {
-      undoTargetSelection();
-      const info = getInteractionState();
-      renderTurnPanel(panelContainer, currentState!, mySlot, makeUndoCallbacks(panelContainer), info);
-    },
     onUndoNode: () => {
       undoNodePlacement();
       const info = getInteractionState();
@@ -363,17 +366,8 @@ function makeUndoCallbacks(panelContainer: HTMLElement) {
     onChooseTension: () => {},
     onChooseK: () => {},
     onConfirmMove: () => {},
-    onUndoTarget: () => {
-      undoTargetSelection();
-      rerender();
-    },
     onUndoStrand: () => {
-      const info = getInteractionState();
-      if (info.phase === 'drawPath') {
-        undoLastWaypoint();
-      } else {
-        undoLastStrand();
-      }
+      undoLastStrand();
       rerender();
     },
     onUndoNode: () => {
@@ -389,7 +383,6 @@ function dummyCallbacks() {
     onChooseK: () => {},
     onConfirmMove: () => {},
     onUndoStrand: () => {},
-    onUndoTarget: () => {},
     onUndoNode: () => {},
   };
 }

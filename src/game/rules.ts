@@ -77,48 +77,20 @@ export function validateNodePlacement(
   return { valid: true, face };
 }
 
-/** Get valid strand targets: boundary vertices of the face with free sockets
- *  that are geometrically reachable from the node position (straight line
- *  from node to target doesn't cross any existing strand). */
+/** Get valid strand targets: boundary vertices of the face with free sockets.
+ *  Reachability is determined topologically — any vertex on the face boundary
+ *  is reachable from any interior point without crossing a strand. */
 export function getValidStrandTargets(
   face: Face,
   board: BoardState,
   alreadyConnected: string[],
-  nodePos?: { x: number; y: number },
 ): string[] {
   const connected = new Set(alreadyConnected);
-  const strands = Object.values(board.strands ?? {});
 
   return face.vertices.filter(vid => {
     if (connected.has(vid)) return false;
     const v = board.vertices[vid];
-    if (!v || v.free <= 0) return false;
-
-    // If we have the node position, check geometric reachability:
-    // the straight line from node to target must not cross any existing strand.
-    // This catches topology bugs where the face is larger than it should be.
-    if (nodePos) {
-      for (const strand of strands) {
-        const wp = strand.waypoints;
-        if (wp && wp.length >= 2) {
-          // Check against each segment of the strand's drawn path
-          for (let i = 0; i < wp.length - 1; i++) {
-            if (segmentsIntersect(nodePos, v, wp[i], wp[i + 1])) {
-              return false;
-            }
-          }
-        } else {
-          // No waypoints: check straight line between strand endpoints
-          const sf = board.vertices[strand.from];
-          const st = board.vertices[strand.to];
-          if (sf && st && segmentsIntersect(nodePos, v, sf, st)) {
-            return false;
-          }
-        }
-      }
-    }
-
-    return true;
+    return v != null && v.free > 0;
   });
 }
 
